@@ -33,6 +33,7 @@ INCLUDE src/audio.fs
  ."   --frames N       stop after N frames" CR
  ."   --png FILE       with --headless, save the picture as PNG at the end" CR
  ."   --mute           start without sound (F11 toggles)" CR
+ ."   --prg FILE       load a PRG once READY. shows; a BASIC program ($0801) is RUN" CR
  ."   --type FILE      type a text file once READY. shows (Page Down types it again)" CR
  ."   --text-out FILE  where Delete saves the screen text (default: c64-screen.txt);" CR
  ."                    with --headless, the screen is saved there at the end" CR
@@ -52,6 +53,7 @@ INCLUDE src/audio.fs
  2DUP S" --scale" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER DUP 6 > IF BAD-FILE THROW THEN TO SCALE EXIT THEN
  2DUP S" --frames" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER LIMIT-FRAMES ! EXIT THEN
  2DUP S" --headless" COMPARE 0= IF 2DROP TRUE HEADLESS ! EXIT THEN
+ 2DUP S" --prg" COMPARE 0= IF 2DROP PRG-PATH PATH-ARG EXIT THEN
  2DUP S" --type" COMPARE 0= IF 2DROP TYPE-PATH PATH-ARG TRUE TYPE-PENDING ! EXIT THEN
  2DUP S" --text-out" COMPARE 0= IF 2DROP TEXT-OUT-PATH PATH-ARG EXIT THEN
  2DUP S" --png" COMPARE 0= IF 2DROP PNG-PATH PATH-ARG EXIT THEN
@@ -128,6 +130,15 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  now due - 100000 > IF 1 LATE +! REBASE THEN ;
 
 
+: .HEX4 ( n -- ) BASE @ >R HEX 0 <# # # # # #> TYPE R> BASE ! ;
+: PRG-START-UP ( -- ) \ the --prg file, once READY. shows
+ PRG-PATH @ 0= IF EXIT THEN S" READY." SCREEN-HAS? 0= IF EXIT THEN
+ PRG-PATH PATH@ LOAD-PRG 0 PRG-PATH !
+ ." Loaded $" PRG-START @ .HEX4 ." -$" PRG-END @ 1- .HEX4
+ PRG-START @ BASIC-START = IF ."  and RUN" CR
+  S\" RUN\r" DUP ALLOCATE THROW SWAP 2DUP 2>R MOVE 2R> TYPE-TEXT
+ ELSE ." ; start it with SYS" CR THEN ;
+' PRG-START-UP IS AFTER-BOOT
 : SAVE-PICTURE ( -- )
  WIDTH HEIGHT GFX-INIT PICTURE WIDTH HEIGHT PALETTE 0 0 -1 GFX-INDEXED
  PNG-PATH PATH@ GFX-SAVE-PNG ." Picture saved: " PNG-PATH PATH@ TYPE CR ;

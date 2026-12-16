@@ -44,3 +44,18 @@ CREATE SCREEN-TEXT 25 41 * ALLOT VARIABLE SCREEN-TEXT#
 : SAVE-SCREEN-TEXT { a n | f -- }
  a n W/O BIN CREATE-FILE THROW TO f
  SCREEN>TEXT f WRITE-FILE f CLOSE-FILE SWAP THROW THROW ;
+
+\ ---- PRG files: two bytes of load address, then the bytes, put into RAM as LOAD does.
+\ A program at $0801 (BASIC) also sets the end pointers of BASIC (VARTAB, ARYTAB, STREND).
+$0801 CONSTANT BASIC-START
+VARIABLE PRG-START VARIABLE PRG-END
+: RAM-W! ( n address -- ) 2DUP RAM + C! SWAP 8 RSHIFT SWAP 1+ RAM + C! ;
+: LOAD-PRG-BYTES ( bytes n -- ) \ into RAM; PRG-START and PRG-END (exclusive)
+ DUP 3 < IF BAD-FILE THROW THEN
+ OVER C@ 2 PICK 1+ C@ 8 LSHIFT OR { bytes n start }
+ n 2 - start + $10000 > IF BAD-FILE THROW THEN
+ bytes 2 + start RAM + n 2 - MOVE
+ start PRG-START ! start n + 2 - PRG-END !
+ PRG-END @ $AE RAM-W!
+ PRG-START @ BASIC-START = IF PRG-END @ DUP $2D RAM-W! DUP $2F RAM-W! $31 RAM-W! THEN ;
+: LOAD-PRG ( a n -- ) 65538 SLURP OVER >R ['] LOAD-PRG-BYTES CATCH R> FREE DROP THROW ;
