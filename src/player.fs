@@ -24,7 +24,8 @@ INCLUDE src/joystick.fs
 : USAGE ( -- )
  ." Sigma C64 0.1.0 (PAL or NTSC C64, BASIC V2)" CR
  ." Usage: sigma play.fs [options]" CR
- ."   --roms DIR       folder with the ROMs (default: roms)" CR
+ ."   --roms DIR       folder with the ROMs (default: roms, else" CR
+ ."                    %LOCALAPPDATA%\SigmaC64\roms)" CR
  ."   --kernal FILE    KERNAL 901227-03 (default: DIR/c-64-kernal.rom or DIR/kernal)" CR
  ."   --basic FILE     BASIC 901226-01 (default: DIR/c-64-basic.rom or DIR/basic)" CR
  ."   --chargen FILE   CHARGEN 901225-01 (default: DIR/c-64-chargen.rom or DIR/chargen)" CR
@@ -89,8 +90,15 @@ INCLUDE src/joystick.fs
  explicit @ IF explicit PATH@ EXIT THEN
  ROM-DIR PATH@ name1 n1 JOIN 2DUP EXISTS? IF EXIT THEN 2DROP
  ROM-DIR PATH@ name2 n2 JOIN ;
+: HAS-KERNAL? ( dir n -- flag )
+ 2DUP S" c-64-kernal.rom" JOIN EXISTS? >R S" kernal" JOIN EXISTS? R> OR ;
+\ Without --roms: roms in the current folder, else %LOCALAPPDATA%\SigmaC64\roms (the installed copy).
+: DEFAULT-ROM-DIR ( -- )
+ S" roms" HAS-KERNAL? IF S" roms" ROM-DIR PATH! EXIT THEN
+ S" LOCALAPPDATA" GETENV DUP 0= IF 2DROP S" roms" ROM-DIR PATH! EXIT THEN
+ S" SigmaC64/roms" JOIN ROM-DIR PATH! ;
 : LOAD-ROMS ( -- )
- ROM-DIR @ 0= IF S" roms" ROM-DIR PATH! THEN
+ ROM-DIR @ 0= IF DEFAULT-ROM-DIR THEN
  KERNAL-PATH S" c-64-kernal.rom" S" kernal" ROM-FILE LOAD-KERNAL
  BASIC-PATH S" c-64-basic.rom" S" basic" ROM-FILE LOAD-BASIC
  CHARGEN-PATH S" c-64-chargen.rom" S" chargen" ROM-FILE LOAD-CHARGEN ;
