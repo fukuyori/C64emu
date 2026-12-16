@@ -40,6 +40,7 @@ INCLUDE src/joystick.fs
  ."   --text-out FILE  where Delete saves the screen text (default: c64-screen.txt);" CR
  ."                    with --headless, the screen is saved there at the end" CR
  ."   --show-keys      print the scancodes of the keys held (to check the layout)" CR
+ ."   --show-pads      print the gamepads and joystick ports when they change" CR
  ."   --help           show this help" CR
  ." Keys by position. Esc RUN/STOP, Tab CTRL, left Ctrl C=, Page Up RESTORE, Home CLR/HOME," CR
  ."   Backspace INST/DEL, F1-F8 as on the C64 (F2 = Shift+F1), arrows CRSR." CR
@@ -62,6 +63,7 @@ INCLUDE src/joystick.fs
  2DUP S" --text-out" COMPARE 0= IF 2DROP TEXT-OUT-PATH PATH-ARG EXIT THEN
  2DUP S" --png" COMPARE 0= IF 2DROP PNG-PATH PATH-ARG EXIT THEN
  2DUP S" --mute" COMPARE 0= IF 2DROP TRUE MUTED ! EXIT THEN
+ 2DUP S" --show-pads" COMPARE 0= IF 2DROP TRUE SHOW-PADS ! EXIT THEN
  2DUP S" --show-keys" COMPARE 0= IF 2DROP TRUE SHOW-KEYS ! EXIT THEN
  2DUP S" --help" COMPARE 0= IF 2DROP TRUE HELP-ONLY ! EXIT THEN
  ." Unknown option: " TYPE CR BAD-FILE THROW ;
