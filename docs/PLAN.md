@@ -1,7 +1,7 @@
 # Sigma C64 開発計画
 
 Sigma(FORTH/Σ 0.15.3 全部入り版)で動く Commodore 64 エミュレータの開発計画。
-作業項目は tque のプロジェクト #2729(C64emu)で管理する。段階ごとの子タスクは tque を正とする。
+作業項目は tque の #1873(Commodor 64)で管理する。段階ごとの子タスクは tque を正とする。
 
 ## 1. 決定済みの仕様
 
@@ -14,7 +14,7 @@ Sigma(FORTH/Σ 0.15.3 全部入り版)で動く Commodore 64 エミュレータ�
 | ジョイスティック | 既定はポート 2。ファンクションキーでポート 1 と交換 | 利用者の回答 |
 | ROM | 起動時にパスを指定。リポジトリと配布物には含めない | apple2e と同じ方針 |
 
-### 手元の ROM(SHA1 で照合する)
+### 手元の ROM
 
 | ファイル | SHA1 | 識別 |
 |---|---|---|
@@ -23,7 +23,8 @@ Sigma(FORTH/Σ 0.15.3 全部入り版)で動く Commodore 64 エミュレータ�
 | c-64-chargen.rom | `adc7c31e18c7c7413d54802ef2f4193da14711aa` | CHARGEN 901225-01 |
 
 識別名(901227-03 など)は SHA1 の値から判断したもので、ROM ファイル内の情報では確認していない(※推測です)。
-日本版 KERNAL/CHARGEN(`-jp`)は今回の対象外とし、SHA1 が一致しない ROM は拒否する。
+CRC32 も既知の値(KERNAL `DBE3E7C7`、BASIC `F833D117`、CHARGEN `EC4272EE`)と一致した。Sigma に SHA1 の語が無いため、読み込み時は CRC32 で照合する。
+日本版 KERNAL/CHARGEN(`-jp`)は今回の対象外とし、CRC32 が一致しない ROM は拒否する。
 
 ## 2. 流用する部品
 
@@ -44,7 +45,7 @@ Sigma(FORTH/Σ 0.15.3 全部入り版)で動く Commodore 64 エミュレータ�
 play.fs                 起動用(sigma play.fs --rom-dir ... --prg ...)
 src/c64.fs              語彙 C64 にまとめて読み込む
 src/cpu/bus.fs, cpu.fs  6510
-src/memory.fs           RAM、カラー RAM、ROM 読み込みと SHA1 照合、PLA のバンク切り替え、I/O 振り分け
+src/memory.fs           RAM、カラー RAM、ROM 読み込みと CRC32 照合、PLA のバンク切り替え、I/O 振り分け
 src/vic.fs              VIC-II(ラスタ単位の描画、スプライト、衝突、ラスタ割り込み、バッドライン)
 src/cia.fs              CIA1/CIA2(タイマー A/B、TOD、キーボード行列、ジョイスティック、VIC バンク、割り込み)
 src/sid/sid.fs          SID(Sigma 由来)
