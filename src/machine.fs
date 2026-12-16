@@ -15,7 +15,9 @@ VARIABLE FRAMES
 \ cycles past the end of the line are at the start of the next one. The instruction running when
 \ the bus is taken goes on after it, so the whole span is added to the time.
 VARIABLE DMA-BUSY
-: DMA-CYCLES ( -- mask ) 0 8 0 DO SPRITE-DMA @ I SPRITE-BIT AND IF %11111 I 2* LSHIFT OR THEN LOOP ;
+: DMA-MASK ( sprites -- mask ) 0 8 0 DO OVER I SPRITE-BIT AND IF %11111 I 2* LSHIFT OR THEN LOOP NIP ;
+CREATE DMA-MASKS :NONAME 256 0 DO I DMA-MASK , LOOP ; EXECUTE
+: DMA-CYCLES ( -- mask ) SPRITE-DMA @ CELLS DMA-MASKS + @ ;
 : DMA-WAIT ( from until -- ) OVER RUN-UNTIL SWAP - STALL ;
 : BUSY-SPANS { base mask k0 k1 | s -- } \ spans of taken cycles that start at base+k0 .. base+k1-1
  -1 TO s

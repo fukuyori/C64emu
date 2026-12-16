@@ -1,4 +1,4 @@
-\ Time per frame, split into CPU + SID and drawing. Headless.
+\ Time per frame, split into drawing, SID samples and the rest (CPU, CIAs, VIC lines). Headless.
 \   sigma tools/perf.fs [--ntsc] [FILE.prg]   (a PRG is run, then frames 600-900 are timed)
 INCLUDE src/c64.fs
 ALSO C64
@@ -10,6 +10,10 @@ CREATE PRG-NAME 4096 ALLOT VARIABLE PRG-LEN
 : STEP ( -- ) FRAME TYPE-FEED SBUF CYCLES @ SID-RENDER-TO DROP ;
 : RUN-FRAMES ( n -- ) 0 ?DO STEP LOOP ;
 : MEASURE ( n -- us/frame ) DUP UTIME DROP ROT RUN-FRAMES UTIME DROP SWAP - SWAP / ;
+VARIABLE SOUND-US
+: MEASURE-SOUND ( n -- us/frame ) \ the SID part of the frames
+ 0 SOUND-US ! DUP 0 ?DO FRAME TYPE-FEED UTIME DROP SBUF CYCLES @ SID-RENDER-TO DROP UTIME DROP SWAP - SOUND-US +! LOOP
+ SOUND-US @ SWAP / ;
 : REPORT ( -- )
  ARGS POWER 300 0 DO STEP S" READY." SCREEN-HAS? IF LEAVE THEN LOOP
  PRG-LEN @ IF PRG-NAME PRG-LEN @ LOAD-PRG
@@ -17,6 +21,7 @@ CREATE PRG-NAME 4096 ALLOT VARIABLE PRG-LEN
  600 RUN-FRAMES
  ." CPU cycles/s " CPU-HZ . ." frame budget us " 1000000 CPU-HZ LINES/FRAME CYCLES/LINE * / / . CR
  ." whole frame us " 300 MEASURE . CR
+ ." of it SID samples us " 300 MEASURE-SOUND . CR
  ['] RENDER-LINE >BODY @ ['] NOOP IS RENDER-LINE
  ." without drawing us " 300 MEASURE . CR
  IS RENDER-LINE ;

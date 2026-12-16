@@ -82,10 +82,17 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
   3 0 DO
     I SI-CONTROL 2 AND SI-RISE I 2 + 3 MOD CELLS + @ AND IF 0 I 0 SI! THEN
   LOOP ;
+\ A voice in release at level 0 does nothing when its counter reaches the rate: its counter only
+\ goes round (kept below the rate, as the chip keeps it), and it sets no step limit.
+: SI-IDLE? ( voice -- flag ) DUP 3 SI@ 2 = SWAP 2 SI@ 0= AND ;
 : SI-COUNTERS { clocks | voice count -- }
   3 0 DO
-    I TO voice voice 4 SI@ clocks + 32767 AND TO count
-    count voice 4 SI! count voice SI-ENV-RATE = IF 0 voice 4 SI! voice SI-ENV THEN
+    I TO voice
+    voice SI-IDLE? IF voice 4 SI@ clocks + voice SI-ENV-RATE MOD voice 4 SI!
+    ELSE
+      voice 4 SI@ clocks + 32767 AND TO count
+      count voice 4 SI! count voice SI-ENV-RATE = IF 0 voice 4 SI! voice SI-ENV THEN
+    THEN
   LOOP ;
 : SI-TICK ( -- ) 1 SI-PHASES 1 SI-COUNTERS 1 SI-CYCLE +! ;
 : SI-EDGE { phase frequency half | pos distance -- clocks }
@@ -95,8 +102,10 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
 : SI-STEP-LIMIT { clocks | voice count distance frequency phase -- n }
   3 0 DO
     I TO voice voice 4 SI@ TO count
-    voice SI-ENV-RATE count - 32767 AND DUP 0= IF DROP 32768 THEN
-    clocks MIN TO clocks
+    voice SI-IDLE? 0= IF
+      voice SI-ENV-RATE count - 32767 AND DUP 0= IF DROP 32768 THEN
+      clocks MIN TO clocks
+    THEN
     voice 7 SI@ TO frequency voice 0 SI@ TO phase
     frequency voice SI-CONTROL 8 AND 0= AND IF
       phase frequency 524288 SI-EDGE clocks MIN TO clocks
