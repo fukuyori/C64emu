@@ -1,8 +1,17 @@
-\ Original PAL SID register model. Not 6581/8580 analog or ROM compatibility.
-\ Load from repository root; loading alone never opens audio.
+\ SID register model. Not 6581/8580 analog or ROM compatibility.
+\ Origin: Sigma (FORTH/Σ) 0.15.3 include/sid.fs, MIT license, same author.
+\ Changes for the C64 emulator:
+\ - SI-CPU is a VALUE; SID-PAL (985248 Hz, default) and SID-NTSC (1022727 Hz) select it.
+\ - Combined waveforms (several of control bits 4-7) are accepted; SI-WAVE approximates
+\   them as the AND of the component waveforms.
+\ - Emulator words at the end: SID-RESET SID-WRITE-AT SID-READ-AT SID-RENDER-TO.
+\ Loading alone never opens audio. "./" in REQUIRED is resolved against this file's
+\ directory (checked on Sigma 0.15.3), and REQUIRED loads the table only once.
 S" ./sid-filter-coeffs.fs" REQUIRED
 DECIMAL
-985248 CONSTANT SI-CPU
+985248 VALUE SI-CPU
+: SID-PAL ( -- ) 985248 TO SI-CPU ;
+: SID-NTSC ( -- ) 1022727 TO SI-CPU ;
 48000 CONSTANT SI-RATE
 16777215 CONSTANT SI-MASK
 CREATE SI-REGS 25 CELLS ALLOT
@@ -104,13 +113,10 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
   DUP 9223372036854775807 SI-CYCLE @ - > IF -24 THROW THEN
   SI-SLOW @ IF 0 ?DO SI-TICK LOOP ELSE SI-FAST THEN ;
 : SI-RAW-TO ( cycle -- ) DUP SI-CYCLE @ < IF -24 THROW THEN SI-CYCLE @ - SI-RAW-RUN ;
-: SI-CHECK-WRITE { value address cycle | waveform -- }
+: SI-CHECK-WRITE { value address cycle -- }
   value 0 256 WITHIN 0= IF -24 THROW THEN
   address 54272 54297 WITHIN 0= IF -24 THROW THEN
-  cycle SI-CYCLE @ < IF -24 THROW THEN
-  address 54272 - DUP 21 < SWAP 7 MOD 4 = AND IF
-    value 240 AND TO waveform waveform waveform 1- AND IF -21 THROW THEN
-  THEN ;
+  cycle SI-CYCLE @ < IF -24 THROW THEN ;
 : SI-STORE { value address | offset voice field old -- }
   address 54272 - TO offset offset 25 >= IF EXIT THEN
   offset 21 < IF
@@ -160,11 +166,7 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
   DUP 9223372036854775807 SI-CYCLE @ - > IF -24 THROW THEN SI-CYCLE @ + SI-TO ;
 : SI-WRITE { value address cycle -- }
   value address cycle SI-CHECK-WRITE cycle SI-TO value address SI-STORE ;
-: SI-WAVE { voice | phase control waveform fold noise -- wave12 }
-  voice SI-CONTROL TO control control 240 AND TO waveform
-  waveform 0= IF 0 EXIT THEN
-  control 8 AND IF waveform 64 = IF 4095 ELSE 0 THEN EXIT THEN
-  voice 0 SI@ TO phase
+: SI-WAVE1 { voice phase control waveform | fold noise -- wave12 }
   waveform CASE
     16 OF
       phase 8388608 AND TO fold
@@ -183,6 +185,20 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
       noise 4 LSHIFT
     ENDOF
   ENDCASE ;
+\ A combination of waveforms (including noise) is approximated as the bitwise AND of the
+\ component 12-bit waveforms. The real chip mixes them analogically; this is not exact.
+: SI-WAVE { voice | phase control waveform result -- wave12 }
+  voice SI-CONTROL TO control control 240 AND TO waveform
+  waveform 0= IF 0 EXIT THEN
+  control 8 AND IF waveform 64 = IF 4095 ELSE 0 THEN EXIT THEN
+  voice 0 SI@ TO phase
+  waveform DUP 1- AND 0= IF voice phase control waveform SI-WAVE1 EXIT THEN
+  4095 TO result
+  4 0 DO
+    waveform 16 I LSHIFT AND ?DUP IF
+      >R voice phase control R> SI-WAVE1 result AND TO result
+    THEN
+  LOOP result ;
 : SI-READ { address cycle -- byte }
   address 54272 54301 WITHIN 0= IF -24 THROW THEN
   cycle SI-CYCLE @ < IF -24 THROW THEN
@@ -223,4 +239,45 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
   DUP 0< IF -24 THROW THEN
   0 ?DO SI-FRACTION @ SI-CPU + SI-RATE /MOD SI-RUN SI-FRACTION !
     SI-SAMPLE OVER SI-LE! 2 + LOOP DROP ;
-SI-RESET
+
+\ ---- Emulator interface. Cycles are CPU cycles; across calls they never decrease. ----
+\ Sample k is taken at SID-NEXT (the integer cycle); SI-FRACTION keeps the remainder in
+\ 1/48000 cycles, so the long-run rate is exactly SI-CPU / 48000 cycles per sample.
+\ When the model must advance before a render (a read, a full event queue), the samples
+\ due until then go into SID-PENDING and SID-RENDER-TO hands them out first.
+4096 CONSTANT SID-PENDING-MAX
+CREATE SID-PENDING SID-PENDING-MAX 2 * ALLOT
+VARIABLE SID-PENDING-COUNT
+VARIABLE SID-NEXT
+VARIABLE SID-DROPPED            \ samples lost because SID-PENDING was full
+: SID-STEP ( -- ) SI-FRACTION @ SI-CPU + SI-RATE /MOD SID-NEXT +! SI-FRACTION ! ;
+: SID-RESET ( cycle -- )
+  SI-RESET DUP SI-CYCLE ! SID-NEXT ! SID-STEP 0 SID-PENDING-COUNT ! 0 SID-DROPPED ! ;
+: SID-SAMPLE ( -- s16 ) SID-NEXT @ SI-TO SI-SAMPLE SID-STEP ;
+: SID-CATCH-UP ( cycle -- )       \ samples up to cycle into SID-PENDING, then the model to cycle
+  BEGIN SID-NEXT @ OVER <= WHILE
+    SID-SAMPLE SID-PENDING-COUNT @ SID-PENDING-MAX < IF
+      SID-PENDING SID-PENDING-COUNT @ 2 * + SI-LE! 1 SID-PENDING-COUNT +!
+    ELSE DROP 1 SID-DROPPED +! THEN
+  REPEAT SI-TO ;
+: SID-LAST ( -- cycle )           \ the cycle a new event may not precede
+  SI-CYCLE @ SI-EVENT-COUNT @ SI-EVENT-INDEX @ > IF
+    SI-EVENT-COUNT @ 1- 3 * 2 + CELLS SI-EVENTS + @ MAX THEN ;
+: SID-WRITE-AT { byte reg cycle -- }
+  reg 25 U< 0= IF EXIT THEN
+  cycle SID-LAST MAX TO cycle
+  SI-EVENT-COUNT @ SI-EVENT-INDEX @ - 1024 >= IF cycle SID-CATCH-UP THEN
+  byte 255 AND reg 54272 + cycle SI-EVENT! ;
+: SID-READ-AT { reg cycle -- byte }
+  reg 25 = reg 26 = OR IF 255 EXIT THEN
+  reg 27 = reg 28 = OR 0= IF 0 EXIT THEN
+  cycle SI-CYCLE @ MAX TO cycle
+  cycle SID-CATCH-UP
+  reg 27 = IF 2 SI-WAVE 4 RSHIFT ELSE 2 2 SI@ THEN ;
+: SID-RENDER-TO { addr cycle | n -- n }
+  SID-PENDING addr SID-PENDING-COUNT @ 2 * MOVE
+  SID-PENDING-COUNT @ TO n 0 SID-PENDING-COUNT !
+  BEGIN SID-NEXT @ cycle <= WHILE
+    SID-SAMPLE addr n 2 * + SI-LE! n 1+ TO n
+  REPEAT n ;
+SI-RESET 0 SID-RESET
