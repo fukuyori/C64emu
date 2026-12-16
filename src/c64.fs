@@ -15,5 +15,6 @@ INCLUDE src/vic.fs
 INCLUDE src/video.fs
 INCLUDE src/machine.fs
 INCLUDE src/text.fs
+INCLUDE src/media.fs
 PREVIOUS PREVIOUS DEFINITIONS
 BASE !
