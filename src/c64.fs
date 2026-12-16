@@ -9,5 +9,7 @@ INCLUDE src/memory.fs
 INCLUDE src/cpu/cpu.fs
 INCLUDE src/irq.fs
 INCLUDE src/cia.fs
+INCLUDE src/vic.fs
+INCLUDE src/machine.fs
 PREVIOUS PREVIOUS DEFINITIONS
 BASE !
