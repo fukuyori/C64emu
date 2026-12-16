@@ -19,6 +19,7 @@ DEFER AUDIO-FRAME ( -- ) ' NOOP IS AUDIO-FRAME
 DEFER AUDIO-CLOSE ( -- ) ' NOOP IS AUDIO-CLOSE
 DEFER AFTER-BOOT ( -- ) ' NOOP IS AFTER-BOOT \ once BASIC is ready (PRG loading)
 INCLUDE src/audio.fs
+INCLUDE src/joystick.fs
 
 : USAGE ( -- )
  ." Sigma C64 0.1.0 (PAL or NTSC C64, BASIC V2)" CR
@@ -33,6 +34,7 @@ INCLUDE src/audio.fs
  ."   --frames N       stop after N frames" CR
  ."   --png FILE       with --headless, save the picture as PNG at the end" CR
  ."   --mute           start without sound (F11 toggles)" CR
+ ."   --port N         joystick port of the number pad and the first gamepad (1 or 2, default 2)" CR
  ."   --prg FILE       load a PRG once READY. shows; a BASIC program ($0801) is RUN" CR
  ."   --type FILE      type a text file once READY. shows (Page Down types it again)" CR
  ."   --text-out FILE  where Delete saves the screen text (default: c64-screen.txt);" CR
@@ -41,6 +43,7 @@ INCLUDE src/audio.fs
  ."   --help           show this help" CR
  ." Keys by position. Esc RUN/STOP, Tab CTRL, left Ctrl C=, Page Up RESTORE, Home CLR/HOME," CR
  ."   Backspace INST/DEL, F1-F8 as on the C64 (F2 = Shift+F1), arrows CRSR." CR
+ ." Joystick: number pad (8 4 6 2, 0 or Enter fire) and gamepads; F9 swaps the ports." CR
  ." Page Down type the --type file, Delete save the screen text, F10 reset, F11 sound on/off, F12 quit." CR ;
 : ARG-NUMBER ( a n -- n ) S>NUMBER? 0= IF BAD-FILE THROW THEN DROP DUP 1 < IF BAD-FILE THROW THEN ;
 : PARSE-OPTION ( a n -- )
@@ -53,6 +56,7 @@ INCLUDE src/audio.fs
  2DUP S" --scale" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER DUP 6 > IF BAD-FILE THROW THEN TO SCALE EXIT THEN
  2DUP S" --frames" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER LIMIT-FRAMES ! EXIT THEN
  2DUP S" --headless" COMPARE 0= IF 2DROP TRUE HEADLESS ! EXIT THEN
+ 2DUP S" --port" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER DUP 2 > IF BAD-FILE THROW THEN JOY-PORT ! EXIT THEN
  2DUP S" --prg" COMPARE 0= IF 2DROP PRG-PATH PATH-ARG EXIT THEN
  2DUP S" --type" COMPARE 0= IF 2DROP TYPE-PATH PATH-ARG TRUE TYPE-PENDING ! EXIT THEN
  2DUP S" --text-out" COMPARE 0= IF 2DROP TEXT-OUT-PATH PATH-ARG EXIT THEN
@@ -95,7 +99,7 @@ INCLUDE src/audio.fs
 \ ---- Input. KEYBOARD-READ (keyboard.fs) sets the C64 keyboard matrix from the keys held.
 DEFER KEYBOARD-READ ( -- ) ' NOOP IS KEYBOARD-READ
 INCLUDE src/keyboard.fs
-' KEYS-READ IS KEYBOARD-READ
+:NONAME ( -- ) KEYS-READ JOYSTICKS-READ ; IS KEYBOARD-READ
 DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
 : REPORT-ERROR ( xt -- ) CATCH ?DUP IF ERROR-TEXT THEN ;
 : TYPE-AGAIN ( -- )
@@ -109,6 +113,7 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  CASE
   K-NEXT OF TYPE-AGAIN ENDOF
   K-DELETE OF SAVE-SCREEN ENDOF
+  K-F9 OF SWAP-PORTS ENDOF
   K-F10 OF TRUE RESET-REQUEST ! ENDOF
   K-F11 OF SOUND-TOGGLE ENDOF
   K-F12 OF TRUE EXIT-REQUEST ! ENDOF
