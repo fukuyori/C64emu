@@ -1,0 +1,27 @@
+# Generated files, saves, and reference materials.
+/build/
+/dist/
+/data/
+/tmp/
+/roms/
+/games/
+/fixtures/
+/test-deps/
+
+# ROMs and program images, wherever placed (including uppercase extensions).
+*.[rR][oO][mM]
+*.[bB][iI][nN]
+*.[pP][rR][gG]
+*.[dD]64
+*.[tT]64
+*.[tT][aA][pP]
+*.[cC][rR][tT]
+*.[sS][iI][dD]
+
+# Archives and manuals.
+*.[pP][dD][fF]
+*.[zZ][iI][pP]
+*.7[zZ]
+
+# Python caches.
+__pycache__/
