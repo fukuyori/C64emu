@@ -78,7 +78,36 @@ CREATE MODE-CELLS ' TEXT-CELL , ' MC-TEXT-CELL , ' BITMAP-CELL , ' MC-BITMAP-CEL
 : DRAW-IDLE ( dest -- )
  { dest } VIC-BANK $11 VREG $40 AND IF $39FF ELSE $3FFF THEN VIC-BYTE CELLS EXPAND + @ { mask }
  40 0 DO mask FOREGROUND 32 + I 8 * + ! 0 BG0 COLOR8 mask MIX dest I 8 * + ! LOOP ;
-DEFER DRAW-SPRITES ( line-address -- ) ' DROP IS DRAW-SPRITES
+\ ---- Sprites, drawn over the graphics from sprite 7 to sprite 0 (sprite 0 in front). A sprite
+\ with its priority bit ($D01B) is not drawn where the graphics are foreground.
+\ PAL X positions from 504 ($1F8) are left of 0.
+VARIABLE SP-LINE VARIABLE SP-BEHIND VARIABLE SP-WIDTH
+: SPRITE-X ( n -- x )
+ DUP 2* VREG SWAP $10 VREG SWAP RSHIFT 1 AND 8 LSHIFT OR
+ DUP 504 >= CYCLES/LINE 63 = AND IF 504 - THEN ;
+: PLOT ( color x -- ) \ SP-WIDTH pixels from picture x
+ SP-WIDTH @ 0 DO
+  DUP I + DUP 0 WIDTH WITHIN IF
+   SP-BEHIND @ IF DUP FOREGROUND + C@ IF DROP ELSE SP-LINE @ + 2 PICK SWAP C! THEN
+   ELSE SP-LINE @ + 2 PICK SWAP C! THEN
+  ELSE DROP THEN
+ LOOP 2DROP ;
+: DRAW-SPRITE ( n -- )
+ DUP SPRITE-BIT $1B VREG AND SP-BEHIND !
+ DUP SPRITE-BIT $1D VREG AND IF 2 ELSE 1 THEN { n step }
+ n SPRITE-X 8 + { x } SPRITE-DATA n CELLS + @ { data }
+ n SPRITE-BIT $1C VREG AND IF
+  step 2* SP-WIDTH !
+  12 0 DO data 22 I 2* - RSHIFT 3 AND ?DUP IF
+   CASE 1 OF $25 ENDOF 2 OF $27 n + ENDOF 3 OF $26 ENDOF ENDCASE VREG 15 AND
+   x I step 2* * + PLOT THEN LOOP
+ ELSE
+  step SP-WIDTH ! $27 n + VREG 15 AND { color }
+  24 0 DO data 23 I - RSHIFT 1 AND IF color x I step * + PLOT THEN LOOP
+ THEN ;
+: DRAW-SPRITES ( line-address -- )
+ SP-LINE ! SPRITE-SHOW @ 0= IF EXIT THEN
+ 0 7 DO SPRITE-SHOW @ I SPRITE-BIT AND IF I DRAW-SPRITE THEN -1 +LOOP ;
 
 \ ---- The line
 : TOP-LINE ( -- line ) $11 VREG 8 AND IF 51 ELSE 55 THEN ;
