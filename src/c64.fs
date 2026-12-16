@@ -7,5 +7,7 @@ INCLUDE src/cpu/bus.fs
 INCLUDE src/files.fs
 INCLUDE src/memory.fs
 INCLUDE src/cpu/cpu.fs
+INCLUDE src/irq.fs
+INCLUDE src/cia.fs
 PREVIOUS PREVIOUS DEFINITIONS
 BASE !
