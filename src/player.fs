@@ -9,7 +9,7 @@ BASE @ DECIMAL
 : PATH-ARG ( p -- ) NEXT-ARG ROT PATH! ;
 PATH: ROM-DIR PATH: KERNAL-PATH PATH: BASIC-PATH PATH: CHARGEN-PATH PATH: PRG-PATH
 PATH: WORK-PATH \ for building file names
-PATH: TYPE-PATH PATH: TEXT-OUT-PATH VARIABLE TYPE-PENDING
+PATH: TYPE-PATH PATH: TEXT-OUT-PATH PATH: PNG-PATH VARIABLE TYPE-PENDING
 VARIABLE MUTED VARIABLE SHOW-KEYS VARIABLE HEADLESS VARIABLE LIMIT-FRAMES VARIABLE USE-NTSC VARIABLE HELP-ONLY
 VARIABLE STOPPED VARIABLE EXIT-REQUEST VARIABLE RESET-REQUEST
 VARIABLE HOST-READY VARIABLE CLOSE-COUNT VARIABLE START-US VARIABLE START-TICK VARIABLE LATE
@@ -31,6 +31,7 @@ INCLUDE src/audio.fs
  ."   --scale N        window size: N times 384 pixels wide (1-6, default 2)" CR
  ."   --headless       run without a window or real-time pacing; needs --frames" CR
  ."   --frames N       stop after N frames" CR
+ ."   --png FILE       with --headless, save the picture as PNG at the end" CR
  ."   --mute           start without sound (F11 toggles)" CR
  ."   --type FILE      type a text file once READY. shows (Page Down types it again)" CR
  ."   --text-out FILE  where Delete saves the screen text (default: c64-screen.txt);" CR
@@ -53,6 +54,7 @@ INCLUDE src/audio.fs
  2DUP S" --headless" COMPARE 0= IF 2DROP TRUE HEADLESS ! EXIT THEN
  2DUP S" --type" COMPARE 0= IF 2DROP TYPE-PATH PATH-ARG TRUE TYPE-PENDING ! EXIT THEN
  2DUP S" --text-out" COMPARE 0= IF 2DROP TEXT-OUT-PATH PATH-ARG EXIT THEN
+ 2DUP S" --png" COMPARE 0= IF 2DROP PNG-PATH PATH-ARG EXIT THEN
  2DUP S" --mute" COMPARE 0= IF 2DROP TRUE MUTED ! EXIT THEN
  2DUP S" --show-keys" COMPARE 0= IF 2DROP TRUE SHOW-KEYS ! EXIT THEN
  2DUP S" --help" COMPARE 0= IF 2DROP TRUE HELP-ONLY ! EXIT THEN
@@ -126,6 +128,9 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  now due - 100000 > IF 1 LATE +! REBASE THEN ;
 
 
+: SAVE-PICTURE ( -- )
+ WIDTH HEIGHT GFX-INIT PICTURE WIDTH HEIGHT PALETTE 0 0 -1 GFX-INDEXED
+ PNG-PATH PATH@ GFX-SAVE-PNG ." Picture saved: " PNG-PATH PATH@ TYPE CR ;
 : TYPE-START ( -- ) \ the --type file, once READY. shows
  TYPE-PENDING @ 0= IF EXIT THEN S" READY." SCREEN-HAS? 0= IF EXIT THEN
  FALSE TYPE-PENDING ! TYPE-AGAIN ;
@@ -146,6 +151,7 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  CONFIGURE ['] PLAY-LOOP CATCH >R ['] CLEANUP CATCH
  R> DUP IF NIP ELSE DROP THEN THROW
  HEADLESS @ TEXT-OUT-PATH @ AND IF SAVE-SCREEN THEN
+ HEADLESS @ PNG-PATH @ AND IF SAVE-PICTURE THEN
  ." Frames: " FRAMES @ . ." CPU cycles: " CYCLES @ . ." late: " LATE @ .
  ." audio gaps/lost: " PCM-GAPS @ . PCM-LOST @ . CR ;
 : MAIN ( -- ) PARSE-ARGS HELP-ONLY @ IF USAGE EXIT THEN PLAYER ;
