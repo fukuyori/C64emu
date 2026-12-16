@@ -69,12 +69,15 @@ INCLUDE src/joystick.fs
  2DUP S" --help" COMPARE 0= IF 2DROP TRUE HELP-ONLY ! EXIT THEN
  ." Unknown option: " TYPE CR BAD-FILE THROW ;
 : PARSE-ARGS ( -- ) BEGIN NEXT-ARG DUP WHILE PARSE-OPTION REPEAT 2DROP ;
+: .HEX4 ( n -- ) BASE @ >R HEX 0 <# # # # # #> TYPE R> BASE ! ;
 : ERROR-TEXT ( error -- )
  DUP BAD-FILE = IF ." Invalid option, or a file of the wrong size." ELSE
  DUP UNSUPPORTED = IF ." Unsupported ROM: KERNAL 901227-03, BASIC 901226-01 and CHARGEN 901225-01 are needed." ELSE
+ DUP BAD-OPCODE = IF ." The CPU met an instruction that stops it at $" PC@ .HEX4
+  ." ; programs that need a disk drive often end so." ELSE
  DUP NO-PROGRAM = IF ." No program in the image (cartridges are not supported)." ELSE
  DUP -514 = IF ." File not found." ELSE
- ." I/O or emulator error." THEN THEN THEN THEN ."  code " . CR ;
+ ." I/O or emulator error." THEN THEN THEN THEN THEN ."  code " . CR ;
 
 \ ---- ROMs: an explicit file, else the first name that exists in the ROM folder.
 : JOIN { da dn na nn -- a n } \ dir/name in WORK-PATH
@@ -139,7 +142,6 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  now due - 100000 > IF 1 LATE +! REBASE THEN ;
 
 
-: .HEX4 ( n -- ) BASE @ >R HEX 0 <# # # # # #> TYPE R> BASE ! ;
 : PRG-START-UP ( -- ) \ the --prg file, once READY. shows
  PRG-PATH @ 0= IF EXIT THEN S" READY." SCREEN-HAS? 0= IF EXIT THEN
  PRG-PATH PATH@ LOAD-MEDIA 0 PRG-PATH !
