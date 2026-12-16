@@ -14,6 +14,11 @@ PAL
 T{ BOOT 300 < -> TRUE }T  REPORT
 T{ S" **** COMMODORE 64 BASIC V2 ****" SCREEN-HAS? -> TRUE }T
 T{ S" 38911 BASIC BYTES FREE" SCREEN-HAS? -> TRUE }T
+\ Picture: light blue border, blue background; the R of READY. (text row 5, line 51 + 40) in light blue.
+: PIXEL ( x line -- color ) FIRST-LINE - WIDTH * + PICTURE + C@ ;
+FRAME \ the picture of the frame that wrote READY. was drawn before it
+T{ 0 20 PIXEL 10 100 PIXEL 200 100 PIXEL -> 14 14 6 }T
+T{ 33 92 PIXEL 39 92 PIXEL -> 14 6 }T
 \ Raster interrupt through the KERNAL vector $0314: INC $FB, acknowledge, JMP $EA31.
 : POKES ( bytes... n address -- ) SWAP 0 ?DO TUCK RAM + C! 1- LOOP DROP ;
 : CODE! ( b1 .. bn n address -- ) OVER 1- + POKES ;
