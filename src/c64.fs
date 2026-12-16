@@ -9,6 +9,7 @@ INCLUDE src/memory.fs
 INCLUDE src/cpu/cpu.fs
 INCLUDE src/irq.fs
 INCLUDE src/cia.fs
+INCLUDE src/input.fs
 INCLUDE src/vic.fs
 INCLUDE src/video.fs
 INCLUDE src/machine.fs
