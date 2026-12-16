@@ -1,0 +1,2 @@
+INCLUDE src/player.fs
+ALSO C64 START BYE

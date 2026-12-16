@@ -12,6 +12,7 @@ CREATE FOREGROUND WIDTH 16 + ALLOT \ $FF where this line's graphics are foregrou
 CREATE PALETTE
 $000000 , $FFFFFF , $68372B , $70A4B2 , $6F3D86 , $588D43 , $352879 , $B8C76F ,
 $6F4F25 , $433900 , $9A6759 , $444444 , $6C6C6C , $9AD284 , $6C5EB5 , $959595 ,
+HERE 240 CELLS ALLOT 240 CELLS ERASE \ GFX-INDEXED reads 256 colors
 
 \ A byte of graphics as eight pixel bytes in one cell: $FF where the bit is set, bit 7 first.
 CREATE EXPAND 256 CELLS ALLOT
