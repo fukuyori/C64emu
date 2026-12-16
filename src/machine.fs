@@ -10,13 +10,26 @@ VARIABLE FRAMES
  REPEAT DROP ;
 \ The CPU waits while the VIC uses the bus, from the cycle it would read until the cycle given.
 : BUS-WAIT ( from until -- ) SWAP RUN-UNTIL CYCLES @ - DUP 0> IF STALL ELSE DROP THEN ;
+\ Sprite DMA: sprite n uses the bus at cycles 58+2n and 59+2n and stops the CPU from three cycles
+\ before (the CPU is stopped also for writes there, unlike the chip). Bit k: cycle 55+k is taken;
+\ cycles past the end of the line are at the start of the next one. The instruction running when
+\ the bus is taken goes on after it, so the whole span is added to the time.
+VARIABLE DMA-BUSY
+: DMA-CYCLES ( -- mask ) 0 8 0 DO SPRITE-DMA @ I SPRITE-BIT AND IF %11111 I 2* LSHIFT OR THEN LOOP ;
+: DMA-WAIT ( from until -- ) OVER RUN-UNTIL SWAP - STALL ;
+: BUSY-SPANS { base mask k0 k1 | s -- } \ spans of taken cycles that start at base+k0 .. base+k1-1
+ -1 TO s
+ 20 0 DO mask I RSHIFT 1 AND IF s 0< IF I TO s THEN
+  ELSE s 0< 0= IF s k0 k1 WITHIN IF base s + base I + DMA-WAIT THEN -1 TO s THEN THEN LOOP ;
 : LINE ( -- )
  FRAME-START @ RASTER @ CYCLES/LINE * + { start }
  start RASTER-CHECK
  start 14 + RUN-UNTIL LINE-START
  BADLINE? @ IF start 15 + start 55 + BUS-WAIT THEN
- start 55 + RUN-UNTIL SPRITE-CHECK
+ start 55 + RUN-UNTIL SPRITE-CHECK DMA-CYCLES DMA-BUSY !
+ DMA-BUSY @ IF start 55 + DMA-BUSY @ 0 3 BUSY-SPANS THEN
  start 58 + RUN-UNTIL LINE-END
+ DMA-BUSY @ IF start 55 + DMA-BUSY @ 3 20 BUSY-SPANS THEN
  start CYCLES/LINE + RUN-UNTIL NEXT-LINE ;
 : FRAME ( -- )
  LINES/FRAME 0 DO LINE LOOP
