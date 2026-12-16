@@ -30,17 +30,53 @@ VARIABLE VBORDER TRUE VBORDER ! \ the vertical border flip-flop
  VIC-BANK CHAR-BASE { bank base }
  base $3000 AND $1000 = bank $4000 AND 0= AND IF CHAR-ROM base $800 AND + ELSE RAM bank + base + THEN ;
 
-\ ---- Standard character mode
-: DRAW-TEXT ( dest -- )
- { dest | glyphs bg -- } CHARSET-HOST RC @ + TO glyphs BG0 COLOR8 TO bg
- 40 0 DO
-  glyphs MATRIX I + C@ 8 * + C@ CELLS EXPAND + @ ( mask )
-  DUP FOREGROUND 32 + I 8 * + !
-  COLORS I + C@ COLOR8 bg ROT MIX dest I 8 * + !
- LOOP ;
-\ Idle state: the byte at $3FFF of the bank, black on the background color.
+\ A multicolor byte: masks of the low and high bit of each pixel pair, bit 7-6 first.
+CREATE MC-LOW 256 CELLS ALLOT CREATE MC-HIGH 256 CELLS ALLOT
+: PAIR-MASK ( pair -- cell ) $FFFF SWAP 16 * LSHIFT ;
+:NONAME 256 0 DO 0 0 4 0 DO
+  J 6 I 2* - RSHIFT 3 AND
+  DUP 1 AND IF ROT I PAIR-MASK OR -ROT THEN
+  2 AND IF I PAIR-MASK OR THEN
+ LOOP MC-HIGH I CELLS + ! MC-LOW I CELLS + ! LOOP ; EXECUTE
+: MIX4 { c0 c1 c2 c3 low high -- cell } \ color cells by pixel pair 00 01 10 11
+ c0 low high OR INVERT AND  c1 low high INVERT AND AND OR
+ c2 high low INVERT AND AND OR  c3 high low AND AND OR ;
+: BGC ( n -- cell ) $21 + VREG COLOR8 ;
+
+\ ---- The display modes: ECM ($D011 bit 6), BMM ($D011 bit 5), MCM ($D016 bit 4).
+\ Each stores 40 cells of pixels at dest and the foreground mask (sprite priority, collisions).
+\ The invalid modes (ECM with BMM or MCM) are black but keep their foreground.
+VARIABLE GLYPHS VARIABLE BLACK?
+: MODE ( -- 0-7 ) $11 VREG $60 AND 4 RSHIFT $16 VREG $10 AND 4 RSHIFT OR ;
+: GLYPH ( code -- byte ) 8 * GLYPHS @ + C@ ;
+: BITMAP-BYTE ( i -- byte ) VC @ + 1023 AND 8 * RC @ + BITMAP-BASE + VIC-BANK SWAP VIC-BYTE ;
+: COLOR-OF ( i -- color ) COLORS + C@ ;
+: CHAR-OF ( i -- code ) MATRIX + C@ ;
+: HIRES ( byte fg bg -- mask cell ) >R >R CELLS EXPAND + @ R> COLOR8 R> COLOR8 2 PICK MIX ;
+: STORE ( mask cell i dest -- ) { mask cell i dest }
+ mask FOREGROUND 32 + i 8 * + ! BLACK? @ IF 0 ELSE cell THEN dest i 8 * + ! ;
+: TEXT-CELL ( i -- mask cell )
+ DUP CHAR-OF GLYPH SWAP COLOR-OF BG0 HIRES ;
+: MC-TEXT-CELL ( i -- mask cell )
+ DUP COLOR-OF DUP 8 AND 0= IF 7 AND >R CHAR-OF GLYPH R> BG0 HIRES EXIT THEN
+ 7 AND COLOR8 SWAP CHAR-OF GLYPH CELLS { c3 g }
+ MC-HIGH g + @ DUP >R  0 BGC 1 BGC 2 BGC c3 MC-LOW g + @ R> MIX4 ;
+: ECM-CELL ( i -- mask cell )
+ DUP CHAR-OF DUP 63 AND GLYPH SWAP 6 RSHIFT $21 + VREG ROT COLOR-OF SWAP HIRES ;
+: BITMAP-CELL ( i -- mask cell )
+ DUP BITMAP-BYTE SWAP CHAR-OF DUP 4 RSHIFT SWAP 15 AND HIRES ;
+: MC-BITMAP-CELL ( i -- mask cell )
+ DUP BITMAP-BYTE CELLS SWAP DUP CHAR-OF SWAP COLOR-OF { g m c }
+ MC-HIGH g + @ DUP >R  0 BGC m 4 RSHIFT COLOR8 m 15 AND COLOR8 c COLOR8 MC-LOW g + @ R> MIX4 ;
+CREATE MODE-CELLS ' TEXT-CELL , ' MC-TEXT-CELL , ' BITMAP-CELL , ' MC-BITMAP-CELL ,
+ ' ECM-CELL , ' MC-TEXT-CELL , ' BITMAP-CELL , ' MC-BITMAP-CELL ,
+: DRAW-GRAPHICS ( dest -- )
+ { dest } CHARSET-HOST RC @ + GLYPHS ! MODE DUP 4 AND 0<> OVER 4 > AND BLACK? !
+ CELLS MODE-CELLS + @ { xt }
+ 40 0 DO I xt EXECUTE I dest STORE LOOP ;
+\ Idle state: the byte at $3FFF of the bank ($39FF with ECM), black on the background color.
 : DRAW-IDLE ( dest -- )
- { dest } VIC-BANK $3FFF VIC-BYTE CELLS EXPAND + @ { mask }
+ { dest } VIC-BANK $11 VREG $40 AND IF $39FF ELSE $3FFF THEN VIC-BYTE CELLS EXPAND + @ { mask }
  40 0 DO mask FOREGROUND 32 + I 8 * + ! 0 BG0 COLOR8 mask MIX dest I 8 * + ! LOOP ;
 DEFER DRAW-SPRITES ( line-address -- ) ' DROP IS DRAW-SPRITES
 
@@ -58,7 +94,7 @@ DEFER DRAW-SPRITES ( line-address -- ) ' DROP IS DRAW-SPRITES
  FOREGROUND WIDTH 16 + ERASE
  line 32 + 328 BG0 FILL
  line 32 + $16 VREG 7 AND + \ X scroll moves the graphics right
- DISPLAY? @ IF DRAW-TEXT ELSE DRAW-IDLE THEN
+ DISPLAY? @ IF DRAW-GRAPHICS ELSE DRAW-IDLE THEN
  $16 VREG 7 AND ?DUP IF \ the foreground mask moves with the graphics
   FOREGROUND 32 + DUP ROT + 320 MOVE FOREGROUND 32 + $16 VREG 7 AND ERASE THEN
  line DRAW-SPRITES
