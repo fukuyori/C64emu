@@ -41,10 +41,12 @@ SID-NTSC 5000 SID-RESET
 T{ 60 17095 RENDER-FRAMES 60 17095 * EXPECT NEAR? -> TRUE }T
 .( NTSC 60 frames: ) 60 17095 * EXPECT . CR
 SID-NTSC 0 SID-RESET 0 START !
-T{ 1 SI-CPU RENDER-FRAMES -> 48000 }T
+\ One second in steps of 1/100 s (BUF holds 2048 samples).
+: SECOND ( -- n ) 0 100 0 DO I 1+ SI-CPU * 100 / RENDER + LOOP ;
+T{ SECOND -> 48000 }T
 SID-PAL 0 SID-RESET
-: PAL-10 ( -- n ) 0 10 0 DO BUF I 1+ SI-CPU * SID-RENDER-TO + LOOP ;
-T{ PAL-10 -> 480000 }T                          \ the fraction is kept between calls
+: PAL-10 ( -- n ) 0 500 0 DO BUF I 1+ SI-CPU * 50 / SID-RENDER-TO + LOOP ;
+T{ PAL-10 -> 480000 }T                          \ ten seconds; the fraction is kept between calls
 \ A frame size that does not divide the clock: 1000 frames of 19656 cycles.
 SID-PAL 0 SID-RESET 0 START !
 T{ 1000 19656 RENDER-FRAMES -> 1000 19656 * 48000 * 985248 / }T

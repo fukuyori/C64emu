@@ -274,10 +274,10 @@ VARIABLE SID-DROPPED            \ samples lost because SID-PENDING was full
   cycle SI-CYCLE @ MAX TO cycle
   cycle SID-CATCH-UP
   reg 27 = IF 2 SI-WAVE 4 RSHIFT ELSE 2 2 SI@ THEN ;
-: SID-RENDER-TO { addr cycle | n -- n }
+: SID-RENDER-TO { addr cycle | n -- n } \ addr holds SID-PENDING-MAX samples; more are dropped
   SID-PENDING addr SID-PENDING-COUNT @ 2 * MOVE
   SID-PENDING-COUNT @ TO n 0 SID-PENDING-COUNT !
   BEGIN SID-NEXT @ cycle <= WHILE
-    SID-SAMPLE addr n 2 * + SI-LE! n 1+ TO n
+    SID-SAMPLE n SID-PENDING-MAX < IF addr n 2 * + SI-LE! n 1+ TO n ELSE DROP 1 SID-DROPPED +! THEN
   REPEAT n ;
 SI-RESET 0 SID-RESET

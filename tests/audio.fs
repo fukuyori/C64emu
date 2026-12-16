@@ -19,6 +19,10 @@ T{ $D41B READ DROP $D400 READ -> 0 }T
 \ NTSC: 802 or 803 samples a frame (17095 cycles at 1022727 Hz).
 NTSC-MACHINE POWER BOOT
 T{ SILENT-FRAME 802 804 WITHIN -> TRUE }T
+\ Ten frames without taking the samples: at most 4096 are handed out, the rest are counted.
+: TEN ( -- ) 10 0 DO FRAME LOOP ;
+TEN 0 SID-DROPPED !
+T{ RENDER SID-DROPPED @ 0> -> 4096 TRUE }T
 PAL-MACHINE
 PREVIOUS
 CHECK-DONE
