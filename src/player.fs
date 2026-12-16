@@ -9,6 +9,7 @@ BASE @ DECIMAL
 : PATH-ARG ( p -- ) NEXT-ARG ROT PATH! ;
 PATH: ROM-DIR PATH: KERNAL-PATH PATH: BASIC-PATH PATH: CHARGEN-PATH PATH: PRG-PATH
 PATH: WORK-PATH \ for building file names
+PATH: TYPE-PATH PATH: TEXT-OUT-PATH VARIABLE TYPE-PENDING
 VARIABLE MUTED VARIABLE SHOW-KEYS VARIABLE HEADLESS VARIABLE LIMIT-FRAMES VARIABLE USE-NTSC VARIABLE HELP-ONLY
 VARIABLE STOPPED VARIABLE EXIT-REQUEST VARIABLE RESET-REQUEST
 VARIABLE HOST-READY VARIABLE CLOSE-COUNT VARIABLE START-US VARIABLE START-TICK VARIABLE LATE
@@ -31,11 +32,14 @@ INCLUDE src/audio.fs
  ."   --headless       run without a window or real-time pacing; needs --frames" CR
  ."   --frames N       stop after N frames" CR
  ."   --mute           start without sound (F11 toggles)" CR
+ ."   --type FILE      type a text file once READY. shows (Page Down types it again)" CR
+ ."   --text-out FILE  where Delete saves the screen text (default: c64-screen.txt);" CR
+ ."                    with --headless, the screen is saved there at the end" CR
  ."   --show-keys      print the scancodes of the keys held (to check the layout)" CR
  ."   --help           show this help" CR
  ." Keys by position. Esc RUN/STOP, Tab CTRL, left Ctrl C=, Page Up RESTORE, Home CLR/HOME," CR
  ."   Backspace INST/DEL, F1-F8 as on the C64 (F2 = Shift+F1), arrows CRSR." CR
- ." F10 reset, F11 sound on/off, F12 quit." CR ;
+ ." Page Down type the --type file, Delete save the screen text, F10 reset, F11 sound on/off, F12 quit." CR ;
 : ARG-NUMBER ( a n -- n ) S>NUMBER? 0= IF BAD-FILE THROW THEN DROP DUP 1 < IF BAD-FILE THROW THEN ;
 : PARSE-OPTION ( a n -- )
  2DUP S" --roms" COMPARE 0= IF 2DROP ROM-DIR PATH-ARG EXIT THEN
@@ -47,6 +51,8 @@ INCLUDE src/audio.fs
  2DUP S" --scale" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER DUP 6 > IF BAD-FILE THROW THEN TO SCALE EXIT THEN
  2DUP S" --frames" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER LIMIT-FRAMES ! EXIT THEN
  2DUP S" --headless" COMPARE 0= IF 2DROP TRUE HEADLESS ! EXIT THEN
+ 2DUP S" --type" COMPARE 0= IF 2DROP TYPE-PATH PATH-ARG TRUE TYPE-PENDING ! EXIT THEN
+ 2DUP S" --text-out" COMPARE 0= IF 2DROP TEXT-OUT-PATH PATH-ARG EXIT THEN
  2DUP S" --mute" COMPARE 0= IF 2DROP TRUE MUTED ! EXIT THEN
  2DUP S" --show-keys" COMPARE 0= IF 2DROP TRUE SHOW-KEYS ! EXIT THEN
  2DUP S" --help" COMPARE 0= IF 2DROP TRUE HELP-ONLY ! EXIT THEN
@@ -87,8 +93,18 @@ DEFER KEYBOARD-READ ( -- ) ' NOOP IS KEYBOARD-READ
 INCLUDE src/keyboard.fs
 ' KEYS-READ IS KEYBOARD-READ
 DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
+: REPORT-ERROR ( xt -- ) CATCH ?DUP IF ERROR-TEXT THEN ;
+: TYPE-AGAIN ( -- )
+ TYPE-PATH @ 0= IF ." No --type file." CR EXIT THEN
+ TYPE-PATH PATH@ ['] TYPE-FILE REPORT-ERROR ;
+: SAVE-SCREEN ( -- )
+ TEXT-OUT-PATH @ 0= IF S" c64-screen.txt" TEXT-OUT-PATH PATH! THEN
+ TEXT-OUT-PATH PATH@ ['] SAVE-SCREEN-TEXT REPORT-ERROR
+ ." Screen text saved: " TEXT-OUT-PATH PATH@ TYPE CR ;
 : INPUT-KEY ( key -- )
  CASE
+  K-NEXT OF TYPE-AGAIN ENDOF
+  K-DELETE OF SAVE-SCREEN ENDOF
   K-F10 OF TRUE RESET-REQUEST ! ENDOF
   K-F11 OF SOUND-TOGGLE ENDOF
   K-F12 OF TRUE EXIT-REQUEST ! ENDOF
@@ -99,7 +115,7 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  WINDOW-CLOSES CLOSE-COUNT @ <> IF TRUE EXIT-REQUEST ! THEN
  KEYBOARD-READ ;
 : REQUESTS ( -- )
- RESET-REQUEST @ IF RESET-C64 FALSE RESET-REQUEST ! THEN
+ RESET-REQUEST @ IF RESET-C64 TYPING-STOP FALSE RESET-REQUEST ! THEN
  EXIT-REQUEST @ IF TRUE STOPPED ! THEN ;
 
 \ ---- Time: the emulated clock against the host clock. A delay of more than 0.1 s is not made up.
@@ -110,6 +126,9 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  now due - 100000 > IF 1 LATE +! REBASE THEN ;
 
 
+: TYPE-START ( -- ) \ the --type file, once READY. shows
+ TYPE-PENDING @ 0= IF EXIT THEN S" READY." SCREEN-HAS? 0= IF EXIT THEN
+ FALSE TYPE-PENDING ! TYPE-AGAIN ;
 : CONFIGURE ( -- )
  HEADLESS @ LIMIT-FRAMES @ 0= AND IF USAGE BAD-FILE THROW THEN
  LOAD-ROMS USE-NTSC @ IF NTSC-MACHINE ELSE PAL-MACHINE THEN POWER ;
@@ -117,7 +136,7 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
  HEADLESS @ 0= IF HOST-OPEN AUDIO-OPEN THEN REBASE
  BEGIN STOPPED @ 0= WHILE
   HEADLESS @ 0= IF POLL-INPUT REQUESTS THEN
-  STOPPED @ 0= IF FRAME AUDIO-FRAME AFTER-BOOT
+  STOPPED @ 0= IF FRAME AUDIO-FRAME AFTER-BOOT TYPE-START TYPE-FEED
    HEADLESS @ 0= IF HOST-SHOW PACE THEN
    LIMIT-FRAMES @ IF FRAMES @ LIMIT-FRAMES @ >= IF TRUE STOPPED ! THEN THEN
   THEN
@@ -126,6 +145,7 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
 : PLAYER ( -- )
  CONFIGURE ['] PLAY-LOOP CATCH >R ['] CLEANUP CATCH
  R> DUP IF NIP ELSE DROP THEN THROW
+ HEADLESS @ TEXT-OUT-PATH @ AND IF SAVE-SCREEN THEN
  ." Frames: " FRAMES @ . ." CPU cycles: " CYCLES @ . ." late: " LATE @ .
  ." audio gaps/lost: " PCM-GAPS @ . PCM-LOST @ . CR ;
 : MAIN ( -- ) PARSE-ARGS HELP-ONLY @ IF USAGE EXIT THEN PLAYER ;
