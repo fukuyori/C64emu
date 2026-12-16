@@ -25,3 +25,4 @@
 
 # Python caches.
 __pycache__/
+/c64-screen.txt
