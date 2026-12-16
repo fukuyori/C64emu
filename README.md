@@ -39,6 +39,19 @@ RP9 の中には遊び方の説明(`rp9-help-en.txt`)が入っています。ZIP
 
 単体の実行ファイル `c64.exe` を作った後は、Sigma や Forth のソースを指定せずに同じ引数で起動できます。
 
+`--roms` を指定せず、起動したフォルダーの `roms\` に KERNAL がない場合は、`%LOCALAPPDATA%\SigmaC64\roms\` から ROM を読みます。
+インストール版(`%LOCALAPPDATA%\Programs\SigmaC64\c64.exe`)では、このフォルダーに ROM を置きます。インストーラーがフォルダーを作ります。
+
+## 配布物の作成
+
+```powershell
+.\scripts\build-release.ps1              # dist\release に c64.exe と文書を置く
+.\scripts\build-installer.ps1 -Sign      # Inno Setup 6 でインストーラーを作り、署名する
+```
+
+`-Sign` は環境変数 `CODESIGN_CERT` の証明書で、実行ファイル・インストーラー・アンインストーラーに署名します。
+版を上げるときは [docs/version-update-checklist.md](docs/version-update-checklist.md) に従います。
+
 ## キー配置
 
 PC のキーを、C64 で同じ位置にあるキーに割り当てています。判定はキーの刻印ではなく位置(スキャンコード)で行い、JIS と US は区別しません。US キーボードでは £ を入力できず、↑ は End、= は `\` で入力します。
