@@ -35,7 +35,8 @@ INCLUDE src/joystick.fs
  ."   --png FILE       with --headless, save the picture as PNG at the end" CR
  ."   --mute           start without sound (F11 toggles)" CR
  ."   --port N         joystick port of the number pad and the first gamepad (1 or 2, default 2)" CR
- ."   --prg FILE       load a PRG once READY. shows; a BASIC program ($0801) is RUN" CR
+ ."   --prg FILE       load a PRG once READY. shows; a BASIC program ($0801) is RUN." CR
+ ."                    From a D64, T64 or RP9 the first program is taken (no disk drive)." CR
  ."   --type FILE      type a text file once READY. shows (Page Down types it again)" CR
  ."   --text-out FILE  where Delete saves the screen text (default: c64-screen.txt);" CR
  ."                    with --headless, the screen is saved there at the end" CR
@@ -71,8 +72,9 @@ INCLUDE src/joystick.fs
 : ERROR-TEXT ( error -- )
  DUP BAD-FILE = IF ." Invalid option, or a file of the wrong size." ELSE
  DUP UNSUPPORTED = IF ." Unsupported ROM: KERNAL 901227-03, BASIC 901226-01 and CHARGEN 901225-01 are needed." ELSE
+ DUP NO-PROGRAM = IF ." No program in the image (cartridges are not supported)." ELSE
  DUP -514 = IF ." File not found." ELSE
- ." I/O or emulator error." THEN THEN THEN ."  code " . CR ;
+ ." I/O or emulator error." THEN THEN THEN THEN ."  code " . CR ;
 
 \ ---- ROMs: an explicit file, else the first name that exists in the ROM folder.
 : JOIN { da dn na nn -- a n } \ dir/name in WORK-PATH
@@ -140,8 +142,8 @@ DEFER CONTROL-KEY ( key -- ) ' DROP IS CONTROL-KEY \ other function keys
 : .HEX4 ( n -- ) BASE @ >R HEX 0 <# # # # # #> TYPE R> BASE ! ;
 : PRG-START-UP ( -- ) \ the --prg file, once READY. shows
  PRG-PATH @ 0= IF EXIT THEN S" READY." SCREEN-HAS? 0= IF EXIT THEN
- PRG-PATH PATH@ LOAD-PRG 0 PRG-PATH !
- ." Loaded $" PRG-START @ .HEX4 ." -$" PRG-END @ 1- .HEX4
+ PRG-PATH PATH@ LOAD-MEDIA 0 PRG-PATH !
+ ." Loaded " MEDIA-NAME C@ $A0 <> IF [CHAR] " EMIT .MEDIA-NAME [CHAR] " EMIT SPACE THEN ." $" PRG-START @ .HEX4 ." -$" PRG-END @ 1- .HEX4
  PRG-START @ BASIC-START = IF ."  and RUN" CR
   S\" RUN\r" DUP ALLOCATE THROW SWAP 2DUP 2>R MOVE 2R> TYPE-TEXT
  ELSE ." ; start it with SYS" CR THEN ;

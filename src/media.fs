@@ -25,7 +25,7 @@ CREATE TRACK-START 42 CELLS ALLOT \ first sector of each track (1-40) from the s
   8 0 DO blk I 32 * + { e }
    e 2 + C@ DUP 7 AND 2 = SWAP $80 AND 0<> AND IF e 5 + NAME! e 3 + C@ e 4 + C@ UNLOOP UNLOOP EXIT THEN
   LOOP
-  blk C@ 0= IF UNSUPPORTED THROW THEN blk C@ TO t blk 1+ C@ TO s
+  blk C@ 0= IF NO-PROGRAM THROW THEN blk C@ TO t blk 1+ C@ TO s
  LOOP BAD-FILE THROW ;
 : D64>PRG ( img n -- bytes n ) \ follows the chain of sectors of the first program
  2DUP D64-FIRST { img n t s }
@@ -53,7 +53,7 @@ CREATE TRACK-START 42 CELLS ALLOT \ first sector of each track (1-40) from the s
    start out C! start 8 RSHIFT out 1+ C! img offset + out 2 + len MOVE
    out len 2 + UNLOOP EXIT
   THEN
- LOOP UNSUPPORTED THROW ;
+ LOOP NO-PROGRAM THROW ;
 : T64? ( img n -- flag ) 32 < IF DROP FALSE EXIT THEN S" C64" TUCK COMPARE 0= ;
 
 \ ---- By kind: bytes of a PRG (copied), a D64 or a T64, from the name's extension.
@@ -61,4 +61,28 @@ CREATE TRACK-START 42 CELLS ALLOT \ first sector of each track (1-40) from the s
  a u S" .d64" ENDS-WITH? IF img n D64>PRG EXIT THEN
  a u S" .t64" ENDS-WITH? IF img n T64>PRG EXIT THEN
  a u S" .prg" ENDS-WITH? IF MEDIA-NAME 16 $A0 FILL n ALLOCATE THROW DUP img SWAP n MOVE n EXIT THEN
- UNSUPPORTED THROW ;
+ NO-PROGRAM THROW ;
+
+\ ---- RP9 (C64 Forever): a ZIP; the first D64, T64 or PRG entry in it.
+1048576 CONSTANT IMAGE-LIMIT
+: MEDIA-ENTRY? ( a n -- flag )
+ 2DUP S" .d64" ENDS-WITH? >R 2DUP S" .t64" ENDS-WITH? >R S" .prg" ENDS-WITH? R> OR R> OR ;
+: ZIP-ENTRY>PRG { i zip | size img -- bytes n }
+ i zip ZIP-SIZE TO size size IMAGE-LIMIT > IF BAD-FILE THROW THEN
+ size 1 MAX ALLOCATE THROW TO img
+ img size i zip ZIP-READ ?DUP IF NIP img FREE DROP THROW THEN DROP
+ img size i zip ZIP-NAME ['] IMAGE>PRG CATCH img FREE DROP THROW ;
+: (RP9>PRG) { zip -- bytes n }
+ zip ZIP-COUNT 0 ?DO I zip ZIP-NAME MEDIA-ENTRY? IF I zip ZIP-ENTRY>PRG UNLOOP EXIT THEN LOOP
+ NO-PROGRAM THROW ;
+: RP9>PRG ( a n -- bytes n )
+ ZIP-OPEN THROW { zip } zip ['] (RP9>PRG) CATCH zip ZIP-CLOSE DROP THROW ;
+
+\ ---- A file given to --prg: RP9, D64, T64, else a PRG.
+: MEDIA>PRG { a n | img size -- bytes n }
+ a n S" .rp9" ENDS-WITH? IF a n RP9>PRG EXIT THEN
+ a n S" .d64" ENDS-WITH? a n S" .t64" ENDS-WITH? OR 0= IF
+  MEDIA-NAME 16 $A0 FILL a n 65538 SLURP EXIT THEN
+ a n IMAGE-LIMIT SLURP TO size TO img
+ img size a n ['] IMAGE>PRG CATCH img FREE DROP THROW ;
+: LOAD-MEDIA ( a n -- ) MEDIA>PRG OVER >R ['] LOAD-PRG-BYTES CATCH R> FREE DROP THROW ;

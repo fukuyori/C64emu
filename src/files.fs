@@ -1,6 +1,7 @@
 \ Small bounded binary file helpers; every error closes the descriptor.
 -4701 CONSTANT BAD-FILE     \ wrong size or structure, or a bad option
 -4702 CONSTANT UNSUPPORTED  \ a ROM that is not the supported one
+-4703 CONSTANT NO-PROGRAM   \ no program in an image (cartridges are not supported)
 : READ-BYTES { a n f -- } a n f READ-FILE THROW n <> IF BAD-FILE THROW THEN ;
 : READ-CONTENTS { f limit | lo hi bytes -- bytes n }
  f FILE-SIZE THROW TO hi TO lo
