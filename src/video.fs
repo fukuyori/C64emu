@@ -80,8 +80,31 @@ VARIABLE BG-CELL
   MATRIX I + C@ 8 * GLYPHS @ + C@ CELLS EXPAND + @
   COLORS I + C@ CELLS COLOR-CELLS + @ BG-CELL @ XOR AND BG-CELL @ XOR OVER ! CELL+
  LOOP DROP ;
+\ Multicolor text, with the foreground mask, so also for lines with sprites. A cell whose color has
+\ bit 3 clear is hires. The pixel pairs 00 01 10 11 take c0 c1 c2 c3; with L and H the masks of the
+\ low and high bits, c0 ^ (L & (c0 ^ c1)) ^ (H & (c0 ^ c2)) ^ (L & H & (c0 ^ c1 ^ c2 ^ c3)) is MIX4.
+\ An empty glyph is all background; DRAW-LINE has cleared its mask.
+VARIABLE MC-X0 VARIABLE MC-X1 VARIABLE MC-X2 VARIABLE MC-X3 \ c0, c0^c1, c0^c2, c0^c1^c2
+: MC-COLORS ( -- )
+ 0 BGC MC-X0 ! 1 BGC MC-X0 @ XOR MC-X1 ! 2 BGC DUP MC-X0 @ XOR MC-X2 ! MC-X1 @ XOR MC-X3 ! ;
+: MC-CELL ( color glyph-cells -- cell )
+ SWAP 7 AND CELLS COLOR-CELLS + @ MC-X3 @ XOR SWAP
+ DUP MC-LOW + @ SWAP MC-HIGH + @ ( c low high )
+ 2DUP MC-X2 @ AND SWAP MC-X1 @ AND XOR >R AND AND R> XOR MC-X0 @ XOR ;
+: MC-LINE ( dest -- )
+ MC-COLORS
+ 40 0 DO
+  MATRIX I + C@ 8 * GLYPHS @ + C@ ?DUP IF
+   CELLS COLORS I + C@ DUP 8 AND IF
+    OVER MC-HIGH + @ FOREGROUND I CELLS + 32 + ! SWAP MC-CELL
+   ELSE
+    CELLS COLOR-CELLS + @ MC-X0 @ XOR SWAP EXPAND + @ DUP FOREGROUND I CELLS + 32 + ! AND MC-X0 @ XOR
+   THEN
+  ELSE MC-X0 @ THEN OVER ! CELL+
+ LOOP DROP ;
 : DRAW-GRAPHICS ( dest -- )
  CHARSET-HOST RC @ + GLYPHS ! MODE SPRITE-SHOW @ OR 0= IF TEXT-LINE EXIT THEN
+ MODE 1 = IF MC-LINE EXIT THEN
  { dest } MODE DUP 4 AND 0<> OVER 4 > AND BLACK? !
  CELLS MODE-CELLS + @ { xt }
  40 0 DO I xt EXECUTE I dest STORE LOOP ;
