@@ -70,8 +70,19 @@ VARIABLE GLYPHS VARIABLE BLACK?
  MC-HIGH g + @ DUP >R  0 BGC m 4 RSHIFT COLOR8 m 15 AND COLOR8 c COLOR8 MC-LOW g + @ R> MIX4 ;
 CREATE MODE-CELLS ' TEXT-CELL , ' MC-TEXT-CELL , ' BITMAP-CELL , ' MC-BITMAP-CELL ,
  ' ECM-CELL , ' MC-TEXT-CELL , ' BITMAP-CELL , ' MC-BITMAP-CELL ,
+\ Hires text without sprites, the most common line. No foreground mask is made: only sprites use it.
+\ The colors in COLORS are 0-15 (FETCH-MATRIX). bg ^ ((fg ^ bg) & mask) is the MIX of HIRES.
+CREATE COLOR-CELLS :NONAME 16 0 DO I COLOR8 , LOOP ; EXECUTE
+VARIABLE BG-CELL
+: TEXT-LINE ( dest -- )
+ BG0 COLOR8 BG-CELL !
+ 40 0 DO
+  MATRIX I + C@ 8 * GLYPHS @ + C@ CELLS EXPAND + @
+  COLORS I + C@ CELLS COLOR-CELLS + @ BG-CELL @ XOR AND BG-CELL @ XOR OVER ! CELL+
+ LOOP DROP ;
 : DRAW-GRAPHICS ( dest -- )
- { dest } CHARSET-HOST RC @ + GLYPHS ! MODE DUP 4 AND 0<> OVER 4 > AND BLACK? !
+ CHARSET-HOST RC @ + GLYPHS ! MODE SPRITE-SHOW @ OR 0= IF TEXT-LINE EXIT THEN
+ { dest } MODE DUP 4 AND 0<> OVER 4 > AND BLACK? !
  CELLS MODE-CELLS + @ { xt }
  40 0 DO I xt EXECUTE I dest STORE LOOP ;
 \ Idle state: the byte at $3FFF of the bank ($39FF with ECM), black on the background color.
