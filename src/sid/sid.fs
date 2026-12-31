@@ -4,7 +4,7 @@
 \ - SI-CPU is a VALUE; SID-PAL (985248 Hz, default) and SID-NTSC (1022727 Hz) select it.
 \ - Combined waveforms (several of control bits 4-7) are accepted; SI-WAVE approximates
 \   them as the AND of the component waveforms.
-\ - SI-DIRECT advances the voices one after the other when none uses sync.
+\ - SI-DIRECT advances the voices one after the other, and stops only where sync restarts one.
 \ - Emulator words at the end: SID-RESET SID-WRITE-AT SID-READ-AT SID-RENDER-TO.
 \ Loading alone never opens audio. "./" in REQUIRED is resolved against this file's
 \ directory (checked on Sigma 0.15.3), and REQUIRED loads the table only once.
@@ -119,7 +119,7 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
     n NEGATE +TO clocks
   REPEAT ;
 \ Without sync no voice looks at another while time passes (ring modulation is read only when the
-\ wave is made), so each voice goes to the end of the run at once. The noise shifts each time
+\ wave is made), so each voice goes to the end of the run at once. The envelopes never do. The noise shifts each time
 \ phase bit 19 rises. SI-RISE is not set: SI-PHASES writes all of it before it reads it.
 : SI-SYNC? ( -- flag ) 4 SI-R@ 11 SI-R@ OR 18 SI-R@ OR 2 AND ;
 : SI-VOICE-PHASE { clocks voice -- }
@@ -134,16 +134,34 @@ VARIABLE SI-EVENT-COUNT VARIABLE SI-EVENT-INDEX
     span clocks > IF voice 4 SI@ clocks + 32767 AND voice 4 SI! EXIT THEN
     0 voice 4 SI! voice SI-ENV clocks span - TO clocks
   clocks 0= UNTIL ;
+\ With sync, voice v starts again at phase 0 when phase bit 23 of voice v+2 (mod 3) rises. So the
+\ phases stop only at these rises; all that come in the same cycle count, then the voices restart.
+: SI-NEXT-RISE ( voice -- clocks ) \ until its bit 23 rises, or a number too large to matter
+  DUP SI-CONTROL 8 AND OVER 7 SI@ 0= OR IF DROP 1073741824 EXIT THEN
+  DUP 0 SI@ SWAP 7 SI@ 8388608 SI-EDGE ;
+: SI-SYNC-PHASES { clocks | part rise restarts -- }
+  BEGIN
+    clocks TO part 0 TO restarts
+    3 0 DO I SI-CONTROL 2 AND IF
+      I 2 + 3 MOD SI-NEXT-RISE TO rise
+      rise part < IF rise TO part 0 TO restarts THEN
+      rise part = IF restarts 1 I LSHIFT OR TO restarts THEN
+    THEN LOOP
+    3 0 DO part I SI-VOICE-PHASE LOOP
+    restarts IF 3 0 DO restarts 1 I LSHIFT AND IF 0 I 0 SI! THEN LOOP THEN
+    clocks part - TO clocks
+  clocks 0= UNTIL ;
 : SI-DIRECT ( clocks -- )
   DUP 0= IF DROP EXIT THEN
-  3 0 DO DUP I SI-VOICE-PHASE DUP I SI-VOICE-ENV LOOP SI-CYCLE +! ;
+  SI-SYNC? IF DUP SI-SYNC-PHASES ELSE 3 0 DO DUP I SI-VOICE-PHASE LOOP THEN
+  3 0 DO DUP I SI-VOICE-ENV LOOP SI-CYCLE +! ;
 65536 CONSTANT SI-DIRECT-MAX \ longer runs could overflow frequency * clocks
 \ SI-SLOW chooses the way, for the tests: 0 the fastest that is right, 1 cycle by cycle, 2 SI-FAST.
 : SI-RAW-RUN ( clocks -- )
   DUP 0< IF -24 THROW THEN
   DUP 9223372036854775807 SI-CYCLE @ - > IF -24 THROW THEN
   SI-SLOW @ ?DUP IF 1 = IF 0 ?DO SI-TICK LOOP ELSE SI-FAST THEN EXIT THEN
-  DUP SI-DIRECT-MAX > SI-SYNC? OR IF SI-FAST ELSE SI-DIRECT THEN ;
+  DUP SI-DIRECT-MAX > IF SI-FAST ELSE SI-DIRECT THEN ;
 : SI-RAW-TO ( cycle -- ) DUP SI-CYCLE @ < IF -24 THROW THEN SI-CYCLE @ - SI-RAW-RUN ;
 : SI-CHECK-WRITE { value address cycle -- }
   value 0 256 WITHIN 0= IF -24 THROW THEN

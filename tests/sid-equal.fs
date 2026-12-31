@@ -83,12 +83,25 @@ CREATE CONTROLS $21 C, $23 C, $21 C, $15 C, $17 C, $15 C, $81 C, $91 C, $83 C, $
  0 START 15 24 W
  2500 0 DO RANDOM-BYTE 21 RND W I 3 AND 0= IF 5 PASS-TIME THEN LOOP RENDER SUM @ ;
 
+\ ---- Sync in every combination of voices, also in a ring, with equal and unequal frequencies: rises
+\ in the same cycle, at the end of a run and just after it, and voices held by the test bit
+CREATE SYNC-FREQUENCIES 65535 , 65535 , 65535 ,  65535 , 32768 , 1 ,  4000 , 60000 , 0 ,  32768 , 65535 , 21845 ,
+: SYNC-CONTROLS { mask test -- } \ straight into the registers; no gates
+ 3 0 DO mask I RSHIFT 1 AND 2* test I = IF 8 OR THEN $80 OR I 7 * 4 + CELLS SI-REGS + ! LOOP ;
+: SYNC-RUN { mask f p test -- }
+ mask test SYNC-CONTROLS
+ 3 0 DO SYNC-FREQUENCIES f 3 * I + CELLS + @ I 7 SI!  PHASES p I f 1 AND * + 7 AND CELLS + @ I 0 SI! LOOP
+ test 3 < IF 0 test 0 SI! THEN
+ 1 SI-RAW-RUN STATE-HASH 21 SI-RAW-RUN STATE-HASH 107 SI-RAW-RUN STATE-HASH 128 SI-RAW-RUN STATE-HASH 1500 SI-RAW-RUN STATE-HASH ;
+: SYNC-SCENE ( -- hash )
+ 0 START 8 1 DO 4 0 DO 8 0 DO K J I 3 SYNC-RUN I 3 AND 3 < IF K J I I 3 AND SYNC-RUN THEN LOOP LOOP LOOP SUM @ ;
+
 : IN-MODE ( xt mode -- hash ) THE-MODE ! EXECUTE ;
 : SAME? ( xt -- ... ) >R T{ R@ 0 IN-MODE -> R@ 1 IN-MODE }T T{ R@ 2 IN-MODE -> R@ 1 IN-MODE }T R> DROP ;
 SID-PAL
 253 CONTROL-MASK ! ' RANDOM-SCENE SAME?
 255 CONTROL-MASK ! ' RANDOM-SCENE SAME?
-' EDGE-SCENE SAME?  ' ENVELOPE-SCENE SAME?  ' CONTROL-SCENE SAME?  ' QUEUE-SCENE SAME?
+' SYNC-SCENE SAME?  ' EDGE-SCENE SAME?  ' ENVELOPE-SCENE SAME?  ' CONTROL-SCENE SAME?  ' QUEUE-SCENE SAME?
 SID-NTSC
 253 CONTROL-MASK ! ' RANDOM-SCENE SAME?
 255 CONTROL-MASK ! ' RANDOM-SCENE SAME?
