@@ -1,5 +1,5 @@
 \ Time per frame, split into SID samples, drawing and the rest (CPU, CIAs, VIC lines). Headless.
-\   sigma tools/perf.fs [--ntsc] [--scene idle|voices|filter|sprites] [--frames N] [--total] [FILE.prg]
+\   sigma tools/perf.fs [--ntsc] [--scene idle|voices|filter|sprites|spread] [--frames N] [--total] [FILE.prg]
 \ One scene a run. Each measurement starts again from power-on and times the same frames.
 \ With a PRG, it is loaded and run at READY. and the scene is set 600 frames later.
 \ --total leaves out the second measurement, without drawing.
@@ -27,12 +27,16 @@ VARIABLE SOUND-US VARIABLE TOTAL-ONLY
   $C0 RAM $7F8 + I + C!  30 I 28 * + VIC-REGS I 2* + C!  120 VIC-REGS I 2* 1+ + C!
   7 VIC-REGS $27 + I + C!
  LOOP 255 VIC-REGS $15 + C! 255 VIC-REGS $17 + C! 255 VIC-REGS $1D + C! ;
+: SPREAD ( -- ) \ eight sprites of normal size, one below the other, as in many games
+ SPRITES 0 VIC-REGS $17 + C! 0 VIC-REGS $1D + C!
+ 8 0 DO 60 I 22 * + VIC-REGS I 2* 1+ + C! LOOP ;
 VARIABLE SCENE ' IDLE SCENE !
 : SCENE! ( c-addr u -- )
  2DUP S" idle" COMPARE 0= IF 2DROP ['] IDLE SCENE ! EXIT THEN
  2DUP S" voices" COMPARE 0= IF 2DROP ['] VOICES SCENE ! EXIT THEN
  2DUP S" filter" COMPARE 0= IF 2DROP ['] FILTERED SCENE ! EXIT THEN
  2DUP S" sprites" COMPARE 0= IF 2DROP ['] SPRITES SCENE ! EXIT THEN
+ 2DUP S" spread" COMPARE 0= IF 2DROP ['] SPREAD SCENE ! EXIT THEN
  ." Unknown scene: " TYPE CR 1 ABORT" bad argument" ;
 : ARG-NUMBER ( c-addr u -- n ) 0. 2SWAP >NUMBER 2DROP DROP ;
 : ARGS ( -- ) PAL-MACHINE BEGIN NEXT-ARG DUP WHILE

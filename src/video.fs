@@ -121,10 +121,14 @@ CREATE SCRATCH WIDTH ALLOT \ lines outside the picture are drawn here (for the c
  THEN ;
 \ Collisions: sprites sharing a pixel ($D01E), sprites on foreground graphics ($D01F). The first
 \ bits after a read raise the interrupt bits 2 and 1.
+\ Eight pixels are looked at in one cell first: most of a line has no sprite.
+1 CELLS 8 <> WIDTH 8 MOD 0<> OR [IF] .( COLLIDE needs cells of 8 bytes and a WIDTH of whole cells ) CR ABORT [THEN]
 : COLLIDE ( -- )
- { | ss sb } WIDTH 0 DO OCCUPIED I + C@ ?DUP IF
-  DUP DUP 1- AND IF DUP ss OR TO ss THEN
-  FOREGROUND I + C@ IF sb OR TO sb ELSE DROP THEN THEN LOOP
+ { | ss sb } WIDTH 0 DO OCCUPIED I + @ IF
+  I 8 + I DO OCCUPIED I + C@ ?DUP IF
+   DUP DUP 1- AND IF DUP ss OR TO ss THEN
+   FOREGROUND I + C@ IF sb OR TO sb ELSE DROP THEN THEN LOOP
+ THEN 8 +LOOP
  OCCUPIED WIDTH ERASE
  ss IF SS-COLLISION @ 0= IF 4 CYCLES @ VIC-FLAG THEN ss SS-COLLISION @ OR SS-COLLISION ! THEN
  sb IF SB-COLLISION @ 0= IF 2 CYCLES @ VIC-FLAG THEN sb SB-COLLISION @ OR SB-COLLISION ! THEN ;
