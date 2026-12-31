@@ -10,6 +10,7 @@ BEGIN-STRUCTURE /CIA
  FIELD: C.SIGNAL \ xt ( flag cycle -- ) that drives the IRQ or NMI line
  FIELD: C.PRA  FIELD: C.PRB  FIELD: C.DDRA FIELD: C.DDRB FIELD: C.SDR
  FIELD: C.TOD  FIELD: C.TOD-LATCH FIELD: C.ALARM \ 4 BCD bytes each: tenths, sec, min, hr
+ FIELD: C.NEXT  \ what CIA-NEXT found, or 0 after a change
  FIELD: C.LATCHED FIELD: C.STOPPED FIELD: C.TICKS
 END-STRUCTURE
 CREATE CIA1 /CIA ALLOT  CREATE CIA2 /CIA ALLOT
@@ -18,7 +19,7 @@ CREATE CIA1 /CIA ALLOT  CREATE CIA2 /CIA ALLOT
 
 \ ---- Interrupt output
 : CIA-OUTPUT ( cia cycle -- ) \ drive the line from the flags and the mask
- { cia cycle } cia C.ICR @ cia C.MASK @ AND $1F AND 0<>
+ { cia cycle } 0 cia C.NEXT ! cia C.ICR @ cia C.MASK @ AND $1F AND 0<>
  DUP cia C.OUT @ = IF DROP EXIT THEN DUP cia C.OUT ! cycle cia C.SIGNAL @ EXECUTE ;
 : CIA-FLAG ( bits cia cycle -- ) >R TUCK C.ICR @ OR OVER C.ICR ! R> CIA-OUTPUT ;
 
@@ -41,7 +42,7 @@ VARIABLE FIRST-IRQ \ the earliest cycle at which a flag of the mask was set duri
 : STOP-TIMER ( control-address -- ) DUP @ 1 INVERT AND SWAP ! ;
 : CIA-SYNC ( cia cycle -- )
  { cia target | from n under stop old first -- }
- cia C.LAST @ TO from target from - TO n n 0 > 0= IF EXIT THEN target cia C.LAST !
+ cia C.LAST @ TO from target from - TO n n 0 > 0= IF EXIT THEN target cia C.LAST ! 0 cia C.NEXT !
  NEVER FIRST-IRQ ! 0 TO under
  cia TA-RUNNING? IF
   cia C.TA @ TO old from old + 1+ TO first
@@ -61,7 +62,7 @@ VARIABLE FIRST-IRQ \ the earliest cycle at which a flag of the mask was set duri
  THEN
  FIRST-IRQ @ NEVER <> IF cia FIRST-IRQ @ CIA-OUTPUT THEN ;
 \ The next cycle at which an underflow sets a flag of the mask, or NEVER.
-: CIA-NEXT ( cia -- cycle )
+: CIA-NEXT-CALC ( cia -- cycle )
  { cia | next -- } NEVER TO next
  cia C.OUT @ IF NEVER EXIT THEN
  cia C.MASK @ 1 AND cia TA-RUNNING? AND IF cia C.LAST @ cia C.TA @ + 1+ next MIN TO next THEN
@@ -72,8 +73,11 @@ VARIABLE FIRST-IRQ \ the earliest cycle at which a flag of the mask was set duri
     cia C.LAST @ cia C.TA @ + 1+ cia C.TB @ cia C.LA @ 1+ * + next MIN TO next THEN
   THEN
  THEN next ;
+\ The machine asks several times a raster line, so the answer is kept. All that changes the timers,
+\ the mask or the output clears it: CIA-SYNC, CIA-OUTPUT, CIA-RESCHEDULE and CIA-RESET. It is never 0.
+: CIA-NEXT ( cia -- cycle ) DUP C.NEXT @ ?DUP IF NIP EXIT THEN DUP CIA-NEXT-CALC DUP ROT C.NEXT ! ;
 \ After an access: stop the CPU run at the next event, if it comes before the run would end.
-: CIA-RESCHEDULE ( cia -- ) CIA-NEXT DUP RUN-LIMIT @ < IF RUN-LIMIT! ELSE DROP THEN ;
+: CIA-RESCHEDULE ( cia -- ) 0 OVER C.NEXT ! CIA-NEXT DUP RUN-LIMIT @ < IF RUN-LIMIT! ELSE DROP THEN ;
 
 \ ---- Time of day: four BCD bytes in one cell (tenths, seconds, minutes, hours with bit 7 PM).
 : TOD@ ( cell index -- byte ) 8 * RSHIFT 255 AND ;
