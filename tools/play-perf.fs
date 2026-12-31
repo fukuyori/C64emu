@@ -1,0 +1,42 @@
+\ The player in a window with sound, timed: the work of each frame without the waiting (PACE).
+\   sigma tools/play-perf.fs [player options] --frames N     (frames up to COUNT-FROM are not counted)
+\ From PLAY-FROM on both joysticks are played by a fixed pattern, so that runs can be compared.
+INCLUDE src/player.fs
+ALSO GRAPHICS ALSO AUDIO ALSO EXTENSION ALSO C64
+DECIMAL
+500 CONSTANT PLAY-FROM 800 CONSTANT COUNT-FROM
+CREATE WAYS 8 C, 1 C, 4 C, 2 C,
+: PATTERN ( n -- bits ) DUP 30 / 3 AND WAYS + C@ SWAP 8 AND IF 16 OR THEN ;
+: PLAYED ( -- ) KEYS-READ JOYSTICKS-READ FRAMES @ PLAY-FROM < IF EXIT THEN
+ FRAMES @ PATTERN JOY2 ! FRAMES @ 47 + PATTERN JOY1 ! ;
+' PLAYED IS KEYBOARD-READ
+CREATE TIMES 10000 CELLS ALLOT VARIABLE TIMES#
+VARIABLE LATE0 VARIABLE GAPS0 VARIABLE LOST0
+: US ( -- us ) UTIME DROP ;
+: NOTE ( us -- )
+ FRAMES @ COUNT-FROM = IF LATE @ LATE0 ! PCM-GAPS @ GAPS0 ! PCM-LOST @ LOST0 ! THEN
+ FRAMES @ COUNT-FROM > TIMES# @ 10000 < AND IF TIMES TIMES# @ CELLS + ! 1 TIMES# +! ELSE DROP THEN ;
+: TIMED-LOOP ( -- ) \ PLAY-LOOP of player.fs with the clock read around the work
+ HOST-OPEN AUDIO-OPEN REBASE
+ BEGIN STOPPED @ 0= WHILE
+  US POLL-INPUT REQUESTS
+  FRAME AUDIO-FRAME AFTER-BOOT TYPE-START TYPE-FEED HOST-SHOW US SWAP - NOTE PACE
+  FRAMES @ LIMIT-FRAMES @ >= IF TRUE STOPPED ! THEN
+ REPEAT ;
+: SORT-TIMES ( -- )
+ TIMES# @ 1 ?DO
+  TIMES I CELLS + @ I
+  BEGIN DUP 0> IF 2DUP 1- CELLS TIMES + @ < ELSE FALSE THEN WHILE
+   DUP 1- CELLS TIMES + @ OVER CELLS TIMES + ! 1-
+  REPEAT CELLS TIMES + !
+ LOOP ;
+: PERCENTILE ( p -- us ) TIMES# @ 1- 100 */ CELLS TIMES + @ ;
+: REPORT ( -- )
+ PARSE-ARGS CONFIGURE ['] TIMED-LOOP CATCH CLEANUP THROW
+ 0 TIMES# @ 0 ?DO TIMES I CELLS + @ + LOOP TIMES# @ 1 MAX / SORT-TIMES
+ ." budget " 1000000 LINES/FRAME CYCLES/LINE * CPU-HZ */ . ." frames " TIMES# @ . ." mean " .
+ ." median " 50 PERCENTILE . ." p95 " 95 PERCENTILE . ." p99 " 99 PERCENTILE . ." max " 100 PERCENTILE .
+ ." late " LATE @ LATE0 @ - . ." gaps " PCM-GAPS @ GAPS0 @ - . ." lost " PCM-LOST @ LOST0 @ - .
+ ." start " LATE0 @ . GAPS0 @ . LOST0 @ . ." sid-dropped " SID-DROPPED @ .
+ ." RAM " 0 RAM 65536 CRC32 U. CR ; \ the same in runs that did the same
+REPORT BYE
