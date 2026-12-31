@@ -1,7 +1,8 @@
 \ Time per frame, split into SID samples, drawing and the rest (CPU, CIAs, VIC lines). Headless.
-\   sigma tools/perf.fs [--ntsc] [--scene idle|voices|filter|sprites] [--frames N] [FILE.prg]
+\   sigma tools/perf.fs [--ntsc] [--scene idle|voices|filter|sprites] [--frames N] [--total] [FILE.prg]
 \ One scene a run. Each measurement starts again from power-on and times the same frames.
 \ With a PRG, it is loaded and run at READY. and the scene is set 600 frames later.
+\ --total leaves out the second measurement, without drawing.
 INCLUDE src/c64.fs
 ALSO C64
 S" roms/c-64-kernal.rom" LOAD-KERNAL S" roms/c-64-basic.rom" LOAD-BASIC S" roms/c-64-chargen.rom" LOAD-CHARGEN
@@ -9,7 +10,7 @@ CREATE SBUF 4096 2* ALLOT
 CREATE PRG-NAME 4096 ALLOT VARIABLE PRG-LEN
 2000 CONSTANT MAX-FRAMES CREATE TIMES MAX-FRAMES CELLS ALLOT
 VARIABLE MEASURED 200 MEASURED !
-VARIABLE SOUND-US
+VARIABLE SOUND-US VARIABLE TOTAL-ONLY
 
 \ ---- Scenes
 : SID-POKE ( byte reg -- ) CYCLES @ SID-WRITE-AT ;
@@ -38,7 +39,8 @@ VARIABLE SCENE ' IDLE SCENE !
   2DUP S" --ntsc" COMPARE 0= IF 2DROP NTSC-MACHINE ELSE
   2DUP S" --scene" COMPARE 0= IF 2DROP NEXT-ARG SCENE! ELSE
   2DUP S" --frames" COMPARE 0= IF 2DROP NEXT-ARG ARG-NUMBER 1 MAX MAX-FRAMES MIN MEASURED ! ELSE
-   DUP PRG-LEN ! PRG-NAME SWAP MOVE THEN THEN THEN REPEAT 2DROP ;
+  2DUP S" --total" COMPARE 0= IF 2DROP TRUE TOTAL-ONLY ! ELSE
+   DUP PRG-LEN ! PRG-NAME SWAP MOVE THEN THEN THEN THEN REPEAT 2DROP ;
 
 \ ---- Measurement
 : STEP ( -- ) FRAME TYPE-FEED SBUF CYCLES @ SID-RENDER-TO DROP ;
@@ -68,6 +70,7 @@ VARIABLE SCENE ' IDLE SCENE !
  ." budget us " 1000000 LINES/FRAME CYCLES/LINE * CPU-HZ */ .
  ." frame us " AVERAGE . ." SID us " SOUND-US @ MEASURED @ / .
  SORT-TIMES ." median " 50 PERCENTILE . ." p95 " 95 PERCENTILE . ." p99 " 99 PERCENTILE .
+ TOTAL-ONLY @ IF CR EXIT THEN
  ['] RENDER-LINE >BODY @ ['] NOOP IS RENDER-LINE MEASURE IS RENDER-LINE
  ." without drawing us " AVERAGE . CR ;
 REPORT BYE

@@ -1,5 +1,5 @@
 \ The ways to advance the SID model must give the same samples and state. The reference is
-\ SI-SLOW 1, one cycle at a time. Run from the project root: sigma tests/sid-equal.fs
+\ SI-SLOW 1, one cycle at a time; 0 takes SI-DIRECT where it can, 2 always SI-FAST. Run from the project root: sigma tests/sid-equal.fs
 INCLUDE tests/check.fs
 REQUIRE-EXTENSION ALSO EXTENSION ALSO C64
 DECIMAL
@@ -84,7 +84,7 @@ CREATE CONTROLS $21 C, $23 C, $21 C, $15 C, $17 C, $15 C, $81 C, $91 C, $83 C, $
  2500 0 DO RANDOM-BYTE 21 RND W I 3 AND 0= IF 5 PASS-TIME THEN LOOP RENDER SUM @ ;
 
 : IN-MODE ( xt mode -- hash ) THE-MODE ! EXECUTE ;
-: SAME? ( xt -- ... ) >R T{ R@ 0 IN-MODE -> R@ 1 IN-MODE }T R> DROP ;
+: SAME? ( xt -- ... ) >R T{ R@ 0 IN-MODE -> R@ 1 IN-MODE }T T{ R@ 2 IN-MODE -> R@ 1 IN-MODE }T R> DROP ;
 SID-PAL
 253 CONTROL-MASK ! ' RANDOM-SCENE SAME?
 255 CONTROL-MASK ! ' RANDOM-SCENE SAME?
