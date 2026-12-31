@@ -7,9 +7,12 @@
   ADC/SBC には NMOS の 10 進モードを加えた。算法は Sigma Apple IIe と同じである。
 - Sigma 0.15.3 の `include/sid.fs` と `sid-filter-coeffs.fs`(MIT)を `src/sid/` に取り込んだ。
   クロック定数を PAL と NTSC で切り替え、エンベロープが止まっている声部の計算を省いた。
+  シンクを使わない間は、声部ごとにまとめて進める(`SI-DIRECT`)。
   1 回に描く標本の数には上限(4096)を設けた。
+- 上の 4 ファイルは、Sigma 0.15.3 から 0.15.10 まで変わっていない。
 - 窓、音声、入力の構成と、単体実行ファイル・インストーラーを作るスクリプトは、Sigma Apple IIe(同じ作者)の構成に倣って C64 向けに書き直した。
 - Sigma と、単体実行ファイルに組み込まれる Sigma 実行環境の表示は、`licenses/sigma-MIT.txt`、`licenses/sigma-THIRD_PARTY_NOTICES.md`、`licenses/Unicode-LICENSE.txt` にある。
+  第三者の表示は Sigma 0.15.10 のもので、実行環境に入る音源ライブラリ ymfm(BSD-3-Clause)を含む。
 - SDL3 は Sigma に付属する DLL を使う。配布物にはライセンス `licenses/SDL3.txt` を添える。
 
 ## ハードウェアと形式

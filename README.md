@@ -1,6 +1,6 @@
 # Sigma C64
 
-Sigma(FORTH/Σ 0.15.3 全部入り版)で書いた Commodore 64 のエミュレーターです。
+Sigma(FORTH/Σ 0.15.10 全部入り版)で書いた Commodore 64 のエミュレーターです。
 PAL(既定)と NTSC の C64 を扱い、BASIC V2 とゲームが動きます。
 
 - 対象: CPU(6510)、VIC-II、CIA、SID、キーボード、ジョイスティック
